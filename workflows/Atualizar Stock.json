@@ -1,0 +1,176 @@
+{
+  "name": "Atualizar Stock",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "AtualizarStock",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -16,
+        -16
+      ],
+      "id": "9a50af03-da57-4415-a10e-78f3eb460088",
+      "name": "Webhook",
+      "webhookId": "92a6c56e-2ead-4ed6-89de-86030ac2ef63"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/productStocks/insert/?access_token={{ $json.access_token }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "company_id",
+              "value": "368561"
+            },
+            {
+              "name": "product_id",
+              "value": "={{ $('Webhook').item.json.body.product_id }}"
+            },
+            {
+              "name": "qty",
+              "value": "={{$node[\"Webhook\"].json[\"body\"][\"qty\"]}}"
+            },
+            {
+              "name": "warehouse_id",
+              "value": "475175"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        432,
+        -16
+      ],
+      "id": "ec6d1ff1-68e7-4518-b440-35737ec8a535",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        672,
+        -16
+      ],
+      "id": "324744e9-85c7-4c49-bde3-4426e16e3f79",
+      "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "url": "https://api.moloni.pt/v1/grant/",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "grant_type",
+              "value": "password"
+            },
+            {
+              "name": "client_id",
+              "value": "256741140_UM"
+            },
+            {
+              "name": "client_secret",
+              "value": "4131d3dc610cac33d9ed2013f94b1221376afd8f"
+            },
+            {
+              "name": "username",
+              "value": "a108733@uminho.pt"
+            },
+            {
+              "name": "password",
+              "value": "DoxDD09IPFYcCNI"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        224,
+        -16
+      ],
+      "id": "5b57e52c-6b88-4bf0-850f-6d5f6ae3602f",
+      "name": "GetToken"
+    }
+  ],
+  "pinData": {
+    "GetToken": [
+      {
+        "json": {
+          "access_token": "9936e4c0f3c64805cfd84abb543d0e0f5fe75c2f",
+          "expires_in": 3600,
+          "token_type": "bearer",
+          "scope": null,
+          "refresh_token": "12cb9f1ae9ea93270fef29ab7abc56635394ff6b"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "GetToken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GetToken": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a10f9ff6-fdd3-4606-917e-115603703b7a",
+  "meta": {
+    "instanceId": "b8d58b4652e6b16f3e8ee3f5e205fccfe26b136abf125f79d20c4597a5d90f60"
+  },
+  "id": "yxuhCt7xYwFxCOBR",
+  "tags": []
+}

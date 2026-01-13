@@ -1,0 +1,1332 @@
+{
+  "name": "Finalizar Marcação",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "finalizar-marcacao",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1088,
+        272
+      ],
+      "id": "21e883e7-cc8e-4616-812f-ceaeb2ef1f98",
+      "name": "Webhook1",
+      "webhookId": "14ada8da-53e6-4ec8-8221-a3f29f20759f"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst body = raw.body ?? raw;\n\nconst slot_key =\n  body.slot_key ||\n  body.slotKey ||\n  body.slot ||\n  body.key;\n\nif (!slot_key || typeof slot_key !== \"string\") {\n  throw new Error(\"slot_key em falta (string)\");\n}\n\n// cria a query já como string JSON válida\nconst query = JSON.stringify({\n  structuredQuery: {\n    from: [{ collectionId: \"marcacoes\" }],\n    where: {\n      fieldFilter: {\n        field: { fieldPath: \"slot_key\" },\n        op: \"EQUAL\",\n        value: { stringValue: slot_key },\n      },\n    },\n    limit: 1,\n  },\n});\n\nreturn [{ json: { slot_key, query } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -896,
+        272
+      ],
+      "id": "04bdf7f5-85ab-4b23-8a58-1959abd2d266",
+      "name": "Validar Input1"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "query",
+        "projectId": "=barbearia-clap-480923",
+        "query": "={{ $json.query }}"
+      },
+      "type": "n8n-nodes-base.googleFirebaseCloudFirestore",
+      "typeVersion": 1,
+      "position": [
+        -736,
+        272
+      ],
+      "id": "6f402ee3-9a34-445c-a9c5-5e69ccb33abf",
+      "name": "Firestore - Get Marcação1",
+      "alwaysOutputData": false,
+      "credentials": {
+        "googleApi": {
+          "id": "tHwVCtL9b3qArTey",
+          "name": "Google Service Account account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all().map(i => i.json);\nif (!items.length) throw new Error(\"Nenhuma marcação encontrada para este slot_key.\");\n\nconst r = items[0];\n\n// Extrair document name (varia conforme o node)\nconst name =\n  r.name ||\n  r.document?.name ||\n  r._name ||\n  r.documentName;\n\nif (!name || typeof name !== \"string\") {\n  throw new Error(\"Sem 'name' no output do Firestore Query (não consigo extrair docId).\");\n}\n\nconst documentId = name.split(\"/\").pop();\n\n// Base fields (caso venha em Firestore format)\nconst fields = r.fields || r.document?.fields || {};\n\n// helpers robustos\nconst getStr = (k) => {\n  // tenta: já simplificado -> fields stringValue -> fallback vazio\n  return (\n    r[k] ??\n    fields?.[k]?.stringValue ??\n    \"\"\n  );\n};\n\nconst getNum = (k) => {\n  const v =\n    r[k] ??\n    fields?.[k]?.doubleValue ??\n    fields?.[k]?.integerValue ??\n    fields?.[k]?.stringValue;\n\n  const n = Number(v);\n  return Number.isFinite(n) ? n : 0;\n};\n\n// Extrair estado\nlet estado =\n  r.estado ||\n  fields?.estado?.stringValue ||\n  r.document?.fields?.estado?.stringValue;\n\nif (!estado) throw new Error(\"Marcação sem campo estado\");\n\n// Extrair dados necessários para faturar / responder\nconst slot_key = getStr(\"slot_key\");\nconst servico_id = getStr(\"servico_id\");\nconst servico_nome = getStr(\"servico_nome\");\nconst cliente_id = getStr(\"cliente_id\");\nconst preco = getNum(\"preco\");\n\n// Regras de negócio\nif (estado === \"cancelada\") {\n  throw new Error(\"Esta marcação está cancelada. Não pode ser finalizada.\");\n}\n\nif (estado === \"finalizada\") {\n  return [{\n    json: {\n      documentId,\n      marcacao_id: documentId,\n      slot_key,\n      servico_id,\n      servico_nome,\n      cliente_id,\n      preco,\n      ja_finalizada: true\n    }\n  }];\n}\n\nif (estado !== \"marcada\") {\n  throw new Error(`Estado inválido para finalizar: ${estado}`);\n}\n\n// Se quiseres obrigar estes campos para faturar, descomenta:\n// if (!slot_key) throw new Error(\"Marcação sem slot_key\");\n// if (!servico_id) throw new Error(\"Marcação sem servico_id\");\n// if (!Number.isFinite(preco)) throw new Error(\"Marcação com preço inválido\");\n\nreturn [{\n  json: {\n    documentId,\n    marcacao_id: documentId,\n\n    slot_key,\n    servico_id,\n    servico_nome,\n    cliente_id,\n    preco,\n\n    now: new Date().toISOString(),\n    ja_finalizada: false\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -544,
+        272
+      ],
+      "id": "6cd02bec-78b0-4353-aeb9-4ce5e2ed6d56",
+      "name": "Validar Estado1"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://firestore.googleapis.com/v1/projects/barbearia-clap-480923/databases/(default)/documents/marcacoes/{{$json.documentId}}?updateMask.fieldPaths=estado&updateMask.fieldPaths=updated_at\n",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"fields\": {\n    \"estado\": { \"stringValue\": \"finalizada\" },\n    \"updated_at\": { \"stringValue\": \"={{ $json.now }}\" }\n  }\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -1056,
+        672
+      ],
+      "id": "78bb300b-f08e-4c75-a4f9-f9387adbafd1",
+      "name": "HTTP Request3",
+      "credentials": {
+        "googleApi": {
+          "id": "tHwVCtL9b3qArTey",
+          "name": "Google Service Account account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.moloni.pt/v1/grant/",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "grant_type",
+              "value": "password"
+            },
+            {
+              "name": "client_id",
+              "value": "256741140_UM"
+            },
+            {
+              "name": "client_secret",
+              "value": "4131d3dc610cac33d9ed2013f94b1221376afd8f"
+            },
+            {
+              "name": "username",
+              "value": "a108733@uminho.pt"
+            },
+            {
+              "name": "password",
+              "value": "DoxDD09IPFYcCNI"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -832,
+        816
+      ],
+      "id": "665f115f-ad0d-42db-af1f-bee11fc8e22d",
+      "name": "Token"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.moloni.pt/v1/internalDocuments/insert/",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "access_token",
+              "value": "={{ $items(\"Token\")[0].json.access_token }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/x-www-form-urlencoded"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "specifyBody": "string",
+        "body": "={{ $json.body_form }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -80,
+        880
+      ],
+      "id": "da387363-b42e-408a-8fb0-d67e6c20b634",
+      "name": "DI"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $items(\"Validar Estado1\")[0].json; // vem já com servico_id, preco, etc.\n\nconst SERVICO_TO_MOLONI = {\n  s1: 218738966, // Barba\n  s2: 218738946, // Barba VIP\n  s3: 218738420, // Corte infantil\n  s4: 218738887, // Corte infantil degradé\n  s5: 218738891, // Corte tesoura\n  s6: 218738892, // Corte degradê\n  s7: 218738932, // Corte + Barba\n  s8: 218738935, // Corte + Barba VIP\n  s9: 218738998, // Corte VIP\n  s10: 218738995, // Permanentes (Standard)\n  s11: 218738986, // Pintar cabelo\n};\n\n// ✅ nomes EXATOS no Moloni (isto evita o erro \"1 name\")\nconst MOLONI_NAMES = {\n  s1: \"Barba\",\n  s2: \"Barba VIP\",\n  s3: \"Corte infantil\",\n  s4: \"Corte infantil degradé\",\n  s5: \"Corte tesoura\",\n  s6: \"Corte degradê\",\n  s7: \"Corte + Barba\",\n  s8: \"Corte + Barba VIP\",\n  s9: \"Corte VIP\",\n  s10: \"Permanentes (Standard)\",\n  s11: \"Pintar cabelo\",\n};\n\nconst servico_id = body.servico_id;\nconst preco = Number(body.preco ?? 0);\n\nif (!servico_id) throw new Error(\"servico_id em falta\");\nif (!Number.isFinite(preco) || preco < 0) throw new Error(\"preco inválido\");\n\nconst moloni_product_id = SERVICO_TO_MOLONI[servico_id];\nif (!moloni_product_id) {\n  throw new Error(`Sem mapeamento Moloni para servico_id=${servico_id}`);\n}\n\n// ✅ garante nome válido para o Moloni\nconst moloni_name = MOLONI_NAMES[servico_id];\nif (!moloni_name) {\n  throw new Error(`Sem nome Moloni para servico_id=${servico_id} (evitar erro \"1 name\")`);\n}\n\nconst today = new Date().toISOString().split(\"T\")[0];\nconst tag = `CLAP#${body.slot_key ?? body.marcacao_id ?? Date.now()}`;\n\nconst moloniBody = {\n  company_id: 368561,\n  document_set_id: 873480,\n  customer_id: 136981760,\n  date: today,\n  expiration_date: today,\n  status: 1,\n  notes: `Serviço finalizado ${tag} - marcacao ${body.marcacao_id ?? \"\"} - slot ${body.slot_key ?? \"\"}`,\n};\n\n// 1 linha por marcação (qty 1)\nmoloniBody[`products[0][product_id]`] = Number(moloni_product_id);\nmoloniBody[`products[0][name]`] = moloni_name; // ✅ agora é sempre válido\nmoloniBody[`products[0][qty]`] = 1;\nmoloniBody[`products[0][price]`] = preco;\n\n// IVA\nmoloniBody[`products[0][tax_id]`] = 3708265;\nmoloniBody[`products[0][taxes][0][tax_id]`] = 3708265;\n\n// Serviços: NÃO meter warehouse_id\nmoloniBody.__tag = tag; // campo interno só para nós\nreturn { json: moloniBody };\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -416,
+        880
+      ],
+      "id": "cb353340-9b2e-453a-8290-c7e9d6ae08dd",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"ok\": true,\n  \"ja_finalizada\": false,\n  \"marcacao_id\": \"{{$items('Validar Estado1')[0].json.marcacao_id}}\",\n  \"estado\": \"finalizada\",\n  \"fatura\": {\n    \"document_id\": \"{{$json.document_id}}\",\n    \"pdf_url\": \"{{$json.pdf_url}}\"\n  }\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        656,
+        880
+      ],
+      "id": "b84f6c58-35ba-4a66-a7e3-03af4b9e2119",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/products/getAll/?access_token={{ $json.access_token }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "company_id",
+              "value": "368561"
+            },
+            {
+              "name": "category_id",
+              "value": "10033155"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -592,
+        880
+      ],
+      "id": "f2a29582-fcb0-4e4e-98d6-effae90b41af",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = { ...$json };\n\n// Tag para validação posterior\nconst tag = data.__tag ?? null;\ndelete data.__tag;\n\n// Função para urlencoded (sem URLSearchParams)\nconst encode = (v) => encodeURIComponent(String(v));\nconst body_form = Object.entries(data)\n  .map(([k, v]) => `${encode(k)}=${encode(v)}`)\n  .join(\"&\");\n\nreturn {\n  json: {\n    body_form,\n    tag,\n  },\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -256,
+        880
+      ],
+      "id": "b365349a-24b8-44ec-8fd6-e3fed247b9b4",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $json;\n\n// O Moloni às vezes vem como objeto, às vezes vem string.\n// Vamos ser robustos:\nlet obj = r;\n\nif (typeof r === \"string\") {\n  // tenta JSON normal\n  try { obj = JSON.parse(r); } catch (e) {\n    // fallback: tenta sacar um número grande como document_id\n    const m = r.match(/(\\d{6,})/);\n    obj = m ? { valid: 1, document_id: Number(m[1]) } : { valid: 0, raw: r };\n  }\n}\n\nconst document_id = obj?.document_id ?? null;\n\nreturn [{\n  json: {\n    status: document_id ? \"success\" : \"error\",\n    document_id,\n    pdf_url: document_id\n      ? `https://www.moloni.pt/downloads/index.php?action=getDownload&id=${document_id}&type=1`\n      : null,\n    raw: obj\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        880
+      ],
+      "id": "6c9cad77-94b0-4ae2-b3b7-fa6303d5a937",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "upsert",
+        "projectId": "=barbearia-clap-480923",
+        "collection": "faturas_clientes",
+        "updateKey": "={{ 'moloni_' + $json.document_id }}",
+        "columns": "tipo,origem,estado,document_id,pdf_url,slot_key,marcacao_id,cliente_id,servico_id,servico_nome,preco,created_at,updated_at"
+      },
+      "type": "n8n-nodes-base.googleFirebaseCloudFirestore",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        880
+      ],
+      "id": "0d3a964a-b8bb-4757-8f4c-9ef7e1a644f8",
+      "name": "Create or update a document",
+      "credentials": {
+        "googleApi": {
+          "id": "tHwVCtL9b3qArTey",
+          "name": "Google Service Account account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Entrada do Code in JavaScript3\nconst out = $input.first().json;\n\n// Body original do webhook\nconst body = $items(\"Validar Estado1\")[0].json;\n\n\nreturn [\n  {\n    json: {\n      // 🔑 id do doc para o Firestore node usar no Update Key (ou tu usas no próprio node)\n      __docId: `moloni_${out.document_id}`,\n\n      // ✅ Campos que queres gravar\n      tipo: \"servico\",\n      origem: \"marcacao\",\n      estado: \"emitida\",\n\n      document_id: out.document_id,\n      pdf_url: out.pdf_url,\n\n      slot_key: body.slot_key ?? \"\",\n      marcacao_id: body.marcacao_id ?? \"\",\n      cliente_id: body.cliente_id ?? body.customer_app_id ?? \"\",\n\n      servico_id: body.servico_id ?? \"\",\n      servico_nome: body.servico_nome ?? \"\",\n      preco: Number(body.preco ?? 0),\n\n      created_at: new Date().toISOString(),\n      updated_at: new Date().toISOString(),\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        880
+      ],
+      "id": "9338ce7b-0ec2-4720-8893-2e202f5c2659",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a1d5ad4a-8951-433d-a745-69e454e8b5ff",
+              "leftValue": "={{ $json.fields.estado }}",
+              "rightValue": "={{ $json.fields.estado.stringValue }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -896,
+        544
+      ],
+      "id": "3035425b-6813-4153-991c-8dc7c6538b86",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"ok\": true,\n  \"ja_finalizada\": true,\n  \"marcacao_id\": \"…\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -512,
+        528
+      ],
+      "id": "210c7278-33d0-4fa9-9480-8e23d92156c5",
+      "name": "Respond to Webhook1"
+    }
+  ],
+  "pinData": {
+    "HTTP Request": [
+      {
+        "json": {
+          "ean": "",
+          "stock": 0,
+          "created": "2025-12-13T12:47:54+0000",
+          "product_id": 218738420,
+          "visibility_id": 1,
+          "company_id": 368561,
+          "category_id": 10033155,
+          "type": 2,
+          "name": "Corte infantil",
+          "summary": "",
+          "notes": "",
+          "reference": "CORTINF01",
+          "price": 8.94,
+          "unit_id": 3453035,
+          "has_stock": 0,
+          "minimum_stock": 0,
+          "image": "",
+          "exemption_reason": "",
+          "pos_favorite": 0,
+          "at_product_category": "",
+          "composition_type": 0,
+          "warehouse_id": 0,
+          "category": {
+            "category_id": 10033155,
+            "parent_id": 0,
+            "name": "Serviços",
+            "description": "",
+            "image": ""
+          },
+          "measurement_unit": {
+            "unit_id": 3453035,
+            "name": "Unidade",
+            "short_name": "Uni."
+          },
+          "suppliers": [],
+          "taxes": [
+            {
+              "product_tax_id": 1095649617,
+              "product_id": 218738420,
+              "tax_id": 3708265,
+              "value": 2.0562,
+              "order": 1,
+              "cumulative": 0,
+              "tax": {
+                "tax_id": 3708265,
+                "type": 1,
+                "saft_type": 1,
+                "vat_type": "NOR",
+                "stamp_tax": "",
+                "name": "IVA Normal",
+                "value": 23,
+                "fiscal_zone": "PT",
+                "active_by_default": 1,
+                "exemption_reason": ""
+              }
+            }
+          ],
+          "properties": [],
+          "price_classes": [],
+          "warehouses": [
+            {
+              "product_id": 218738420,
+              "warehouse_id": 475175,
+              "stock": 0,
+              "minimum_stock": 0
+            }
+          ],
+          "child_products": []
+        }
+      },
+      {
+        "json": {
+          "ean": "",
+          "stock": 0,
+          "created": "2025-12-13T12:56:29+0000",
+          "product_id": 218738887,
+          "visibility_id": 1,
+          "company_id": 368561,
+          "category_id": 10033155,
+          "type": 2,
+          "name": "Corte infantil degradé",
+          "summary": "",
+          "notes": "",
+          "reference": "CORTINFDG",
+          "price": 9.76,
+          "unit_id": 3453035,
+          "has_stock": 0,
+          "minimum_stock": 0,
+          "image": "",
+          "exemption_reason": "",
+          "pos_favorite": 0,
+          "at_product_category": "",
+          "composition_type": 0,
+          "warehouse_id": 0,
+          "category": {
+            "category_id": 10033155,
+            "parent_id": 0,
+            "name": "Serviços",
+            "description": "",
+            "image": ""
+          },
+          "measurement_unit": {
+            "unit_id": 3453035,
+            "name": "Unidade",
+            "short_name": "Uni."
+          },
+          "suppliers": [],
+          "taxes": [
+            {
+              "product_tax_id": 1095649623,
+              "product_id": 218738887,
+              "tax_id": 3708265,
+              "value": 2.2448,
+              "order": 1,
+              "cumulative": 0,
+              "tax": {
+                "tax_id": 3708265,
+                "type": 1,
+                "saft_type": 1,
+                "vat_type": "NOR",
+                "stamp_tax": "",
+                "name": "IVA Normal",
+                "value": 23,
+                "fiscal_zone": "PT",
+                "active_by_default": 1,
+                "exemption_reason": ""
+              }
+            }
+          ],
+          "properties": [],
+          "price_classes": [],
+          "warehouses": [
+            {
+              "product_id": 218738887,
+              "warehouse_id": 475175,
+              "stock": 0,
+              "minimum_stock": 0
+            }
+          ],
+          "child_products": []
+        }
+      },
+      {
+        "json": {
+          "ean": "",
+          "stock": 0,
+          "created": "2025-12-13T12:56:50+0000",
+          "product_id": 218738891,
+          "visibility_id": 1,
+          "company_id": 368561,
+          "category_id": 10033155,
+          "type": 2,
+          "name": "Corte tesoura",
+          "summary": "",
+          "notes": "",
+          "reference": "CORTTSR",
+          "price": 10.57,
+          "unit_id": 3453035,
+          "has_stock": 0,
+          "minimum_stock": 0,
+          "image": "",
+          "exemption_reason": "",
+          "pos_favorite": 0,
+          "at_product_category": "",
+          "composition_type": 0,
+          "warehouse_id": 0,
+          "category": {
+            "category_id": 10033155,
+            "parent_id": 0,
+            "name": "Serviços",
+            "description": "",
+            "image": ""
+          },
+          "measurement_unit": {
+            "unit_id": 3453035,
+            "name": "Unidade",
+            "short_name": "Uni."
+          },
+          "suppliers": [],
+          "taxes": [
+            {
+              "product_tax_id": 1095649663,
+              "product_id": 218738891,
+              "tax_id": 3708265,
+              "value": 2.4311,
+              "order": 1,
+              "cumulative": 0,
+              "tax": {
+                "tax_id": 3708265,
+                "type": 1,
+                "saft_type": 1,
+                "vat_type": "NOR",
+                "stamp_tax": "",
+                "name": "IVA Normal",
+                "value": 23,
+                "fiscal_zone": "PT",
+                "active_by_default": 1,
+                "exemption_reason": ""
+              }
+            }
+          ],
+          "properties": [],
+          "price_classes": [],
+          "warehouses": [
+            {
+              "product_id": 218738891,
+              "warehouse_id": 475175,
+              "stock": 0,
+              "minimum_stock": 0
+            }
+          ],
+          "child_products": []
+        }
+      },
+      {
+        "json": {
+          "ean": "",
+          "stock": 0,
+          "created": "2025-12-13T12:57:06+0000",
+          "product_id": 218738892,
+          "visibility_id": 1,
+          "company_id": 368561,
+          "category_id": 10033155,
+          "type": 2,
+          "name": "Corte degradê",
+          "summary": "",
+          "notes": "",
+          "reference": "CORTDG",
+          "price": 11.38,
+          "unit_id": 3453035,
+          "has_stock": 0,
+          "minimum_stock": 0,
+          "image": "",
+          "exemption_reason": "",
+          "pos_favorite": 0,
+          "at_product_category": "",
+          "composition_type": 0,
+          "warehouse_id": 0,
+          "category": {
+            "category_id": 10033155,
+            "parent_id": 0,
+            "name": "Serviços",
+            "description": "",
+            "image": ""
+          },
+          "measurement_unit": {
+            "unit_id": 3453035,
+            "name": "Unidade",
+            "short_name": "Uni."
+          },
+          "suppliers": [],
+          "taxes": [
+            {
+              "product_tax_id": 1095649706,
+              "product_id": 218738892,
+              "tax_id": 3708265,
+              "value": 2.6174,
+              "order": 1,
+              "cumulative": 0,
+              "tax": {
+                "tax_id": 3708265,
+                "type": 1,
+                "saft_type": 1,
+                "vat_type": "NOR",
+                "stamp_tax": "",
+                "name": "IVA Normal",
+                "value": 23,
+                "fiscal_zone": "PT",
+                "active_by_default": 1,
+                "exemption_reason": ""
+              }
+            }
+          ],
+          "properties": [],
+          "price_classes": [],
+          "warehouses": [
+            {
+              "product_id": 218738892,
+              "warehouse_id": 475175,
+              "stock": 0,
+              "minimum_stock": 0
+            }
+          ],
+          "child_products": []
+        }
+      },
+      {
+        "json": {
+          "ean": "",
+          "stock": 0,
+          "created": "2025-12-13T12:57:36+0000",
+          "product_id": 218738932,
+          "visibility_id": 1,
+          "company_id": 368561,
+          "category_id": 10033155,
+          "type": 2,
+          "name": "Corte + Barba",
+          "summary": "",
+          "notes": "",
+          "reference": "CORBARBA",
+          "price": 15.45,
+          "unit_id": 3453035,
+          "has_stock": 0,
+          "minimum_stock": 0,
+          "image": "",
+          "exemption_reason": "",
+          "pos_favorite": 0,
+          "at_product_category": "",
+          "composition_type": 0,
+          "warehouse_id": 0,
+          "category": {
+            "category_id": 10033155,
+            "parent_id": 0,
+            "name": "Serviços",
+            "description": "",
+            "image": ""
+          },
+          "measurement_unit": {
+            "unit_id": 3453035,
+            "name": "Unidade",
+            "short_name": "Uni."
+          },
+          "suppliers": [],
+          "taxes": [
+            {
+              "product_tax_id": 1095649710,
+              "product_id": 218738932,
+              "tax_id": 3708265,
+              "value": 3.5535,
+              "order": 1,
+              "cumulative": 0,
+              "tax": {
+                "tax_id": 3708265,
+                "type": 1,
+                "saft_type": 1,
+                "vat_type": "NOR",
+                "stamp_tax": "",
+                "name": "IVA Normal",
+                "value": 23,
+                "fiscal_zone": "PT",
+                "active_by_default": 1,
+                "exemption_reason": ""
+              }
+            }
+          ],
+          "properties": [],
+          "price_classes": [],
+          "warehouses": [
+            {
+              "product_id": 218738932,
+              "warehouse_id": 475175,
+              "stock": 0,
+              "minimum_stock": 0
+            }
+          ],
+          "child_products": []
+        }
+      },
+      {
+        "json": {
+          "ean": "",
+          "stock": 0,
+          "created": "2025-12-13T12:57:50+0000",
+          "product_id": 218738935,
+          "visibility_id": 1,
+          "company_id": 368561,
+          "category_id": 10033155,
+          "type": 2,
+          "name": "Corte + Barba VIP",
+          "summary": "",
+          "notes": "",
+          "reference": "CORBARBVIP",
+          "price": 17.89,
+          "unit_id": 3453035,
+          "has_stock": 0,
+          "minimum_stock": 0,
+          "image": "",
+          "exemption_reason": "",
+          "pos_favorite": 0,
+          "at_product_category": "",
+          "composition_type": 0,
+          "warehouse_id": 0,
+          "category": {
+            "category_id": 10033155,
+            "parent_id": 0,
+            "name": "Serviços",
+            "description": "",
+            "image": ""
+          },
+          "measurement_unit": {
+            "unit_id": 3453035,
+            "name": "Unidade",
+            "short_name": "Uni."
+          },
+          "suppliers": [],
+          "taxes": [
+            {
+              "product_tax_id": 1095649738,
+              "product_id": 218738935,
+              "tax_id": 3708265,
+              "value": 4.1147,
+              "order": 1,
+              "cumulative": 0,
+              "tax": {
+                "tax_id": 3708265,
+                "type": 1,
+                "saft_type": 1,
+                "vat_type": "NOR",
+                "stamp_tax": "",
+                "name": "IVA Normal",
+                "value": 23,
+                "fiscal_zone": "PT",
+                "active_by_default": 1,
+                "exemption_reason": ""
+              }
+            }
+          ],
+          "properties": [],
+          "price_classes": [],
+          "warehouses": [
+            {
+              "product_id": 218738935,
+              "warehouse_id": 475175,
+              "stock": 0,
+              "minimum_stock": 0
+            }
+          ],
+          "child_products": []
+        }
+      },
+      {
+        "json": {
+          "ean": "",
+          "stock": 0,
+          "created": "2025-12-13T12:58:05+0000",
+          "product_id": 218738946,
+          "visibility_id": 1,
+          "company_id": 368561,
+          "category_id": 10033155,
+          "type": 2,
+          "name": "Barba VIP",
+          "summary": "",
+          "notes": "",
+          "reference": "BARBAVIP",
+          "price": 7.32,
+          "unit_id": 3453035,
+          "has_stock": 0,
+          "minimum_stock": 0,
+          "image": "",
+          "exemption_reason": "",
+          "pos_favorite": 0,
+          "at_product_category": "",
+          "composition_type": 0,
+          "warehouse_id": 0,
+          "category": {
+            "category_id": 10033155,
+            "parent_id": 0,
+            "name": "Serviços",
+            "description": "",
+            "image": ""
+          },
+          "measurement_unit": {
+            "unit_id": 3453035,
+            "name": "Unidade",
+            "short_name": "Uni."
+          },
+          "suppliers": [],
+          "taxes": [
+            {
+              "product_tax_id": 1095649810,
+              "product_id": 218738946,
+              "tax_id": 3708265,
+              "value": 1.6836,
+              "order": 1,
+              "cumulative": 0,
+              "tax": {
+                "tax_id": 3708265,
+                "type": 1,
+                "saft_type": 1,
+                "vat_type": "NOR",
+                "stamp_tax": "",
+                "name": "IVA Normal",
+                "value": 23,
+                "fiscal_zone": "PT",
+                "active_by_default": 1,
+                "exemption_reason": ""
+              }
+            }
+          ],
+          "properties": [],
+          "price_classes": [],
+          "warehouses": [
+            {
+              "product_id": 218738946,
+              "warehouse_id": 475175,
+              "stock": 0,
+              "minimum_stock": 0
+            }
+          ],
+          "child_products": []
+        }
+      },
+      {
+        "json": {
+          "ean": "",
+          "stock": 0,
+          "created": "2025-12-13T12:58:21+0000",
+          "product_id": 218738966,
+          "visibility_id": 1,
+          "company_id": 368561,
+          "category_id": 10033155,
+          "type": 2,
+          "name": "Barba",
+          "summary": "",
+          "notes": "",
+          "reference": "BARBATRAD",
+          "price": 4.88,
+          "unit_id": 3453035,
+          "has_stock": 0,
+          "minimum_stock": 0,
+          "image": "",
+          "exemption_reason": "",
+          "pos_favorite": 0,
+          "at_product_category": "",
+          "composition_type": 0,
+          "warehouse_id": 0,
+          "category": {
+            "category_id": 10033155,
+            "parent_id": 0,
+            "name": "Serviços",
+            "description": "",
+            "image": ""
+          },
+          "measurement_unit": {
+            "unit_id": 3453035,
+            "name": "Unidade",
+            "short_name": "Uni."
+          },
+          "suppliers": [],
+          "taxes": [
+            {
+              "product_tax_id": 1095649832,
+              "product_id": 218738966,
+              "tax_id": 3708265,
+              "value": 1.1224,
+              "order": 1,
+              "cumulative": 0,
+              "tax": {
+                "tax_id": 3708265,
+                "type": 1,
+                "saft_type": 1,
+                "vat_type": "NOR",
+                "stamp_tax": "",
+                "name": "IVA Normal",
+                "value": 23,
+                "fiscal_zone": "PT",
+                "active_by_default": 1,
+                "exemption_reason": ""
+              }
+            }
+          ],
+          "properties": [],
+          "price_classes": [],
+          "warehouses": [
+            {
+              "product_id": 218738966,
+              "warehouse_id": 475175,
+              "stock": 0,
+              "minimum_stock": 0
+            }
+          ],
+          "child_products": []
+        }
+      },
+      {
+        "json": {
+          "ean": "",
+          "stock": 0,
+          "created": "2025-12-13T12:58:36+0000",
+          "product_id": 218738986,
+          "visibility_id": 1,
+          "company_id": 368561,
+          "category_id": 10033155,
+          "type": 2,
+          "name": "Pintar cabelo",
+          "summary": "",
+          "notes": "",
+          "reference": "PINTCAB",
+          "price": 28.45528,
+          "unit_id": 3453035,
+          "has_stock": 0,
+          "minimum_stock": 0,
+          "image": "",
+          "exemption_reason": "",
+          "pos_favorite": 0,
+          "at_product_category": "",
+          "composition_type": 0,
+          "warehouse_id": 0,
+          "category": {
+            "category_id": 10033155,
+            "parent_id": 0,
+            "name": "Serviços",
+            "description": "",
+            "image": ""
+          },
+          "measurement_unit": {
+            "unit_id": 3453035,
+            "name": "Unidade",
+            "short_name": "Uni."
+          },
+          "suppliers": [],
+          "taxes": [
+            {
+              "product_tax_id": 1095650133,
+              "product_id": 218738986,
+              "tax_id": 3708265,
+              "value": 6.54472,
+              "order": 1,
+              "cumulative": 0,
+              "tax": {
+                "tax_id": 3708265,
+                "type": 1,
+                "saft_type": 1,
+                "vat_type": "NOR",
+                "stamp_tax": "",
+                "name": "IVA Normal",
+                "value": 23,
+                "fiscal_zone": "PT",
+                "active_by_default": 1,
+                "exemption_reason": ""
+              }
+            }
+          ],
+          "properties": [],
+          "price_classes": [],
+          "warehouses": [
+            {
+              "product_id": 218738986,
+              "warehouse_id": 475175,
+              "stock": 0,
+              "minimum_stock": 0
+            }
+          ],
+          "child_products": []
+        }
+      },
+      {
+        "json": {
+          "ean": "",
+          "stock": 0,
+          "created": "2025-12-13T12:58:51+0000",
+          "product_id": 218738995,
+          "visibility_id": 1,
+          "company_id": 368561,
+          "category_id": 10033155,
+          "type": 2,
+          "name": "Permanentes (Standard)",
+          "summary": "",
+          "notes": "",
+          "reference": "PERMSTD",
+          "price": 24.39024,
+          "unit_id": 3453035,
+          "has_stock": 0,
+          "minimum_stock": 0,
+          "image": "",
+          "exemption_reason": "",
+          "pos_favorite": 0,
+          "at_product_category": "",
+          "composition_type": 0,
+          "warehouse_id": 0,
+          "category": {
+            "category_id": 10033155,
+            "parent_id": 0,
+            "name": "Serviços",
+            "description": "",
+            "image": ""
+          },
+          "measurement_unit": {
+            "unit_id": 3453035,
+            "name": "Unidade",
+            "short_name": "Uni."
+          },
+          "suppliers": [],
+          "taxes": [
+            {
+              "product_tax_id": 1095650300,
+              "product_id": 218738995,
+              "tax_id": 3708265,
+              "value": 5.60976,
+              "order": 1,
+              "cumulative": 0,
+              "tax": {
+                "tax_id": 3708265,
+                "type": 1,
+                "saft_type": 1,
+                "vat_type": "NOR",
+                "stamp_tax": "",
+                "name": "IVA Normal",
+                "value": 23,
+                "fiscal_zone": "PT",
+                "active_by_default": 1,
+                "exemption_reason": ""
+              }
+            }
+          ],
+          "properties": [],
+          "price_classes": [],
+          "warehouses": [
+            {
+              "product_id": 218738995,
+              "warehouse_id": 475175,
+              "stock": 0,
+              "minimum_stock": 0
+            }
+          ],
+          "child_products": []
+        }
+      },
+      {
+        "json": {
+          "ean": "",
+          "stock": 0,
+          "created": "2025-12-13T12:59:06+0000",
+          "product_id": 218738998,
+          "visibility_id": 1,
+          "company_id": 368561,
+          "category_id": 10033155,
+          "type": 2,
+          "name": "Corte VIP",
+          "summary": "",
+          "notes": "",
+          "reference": "CORTVIP",
+          "price": 20.3252,
+          "unit_id": 3453035,
+          "has_stock": 0,
+          "minimum_stock": 0,
+          "image": "",
+          "exemption_reason": "",
+          "pos_favorite": 0,
+          "at_product_category": "",
+          "composition_type": 0,
+          "warehouse_id": 0,
+          "category": {
+            "category_id": 10033155,
+            "parent_id": 0,
+            "name": "Serviços",
+            "description": "",
+            "image": ""
+          },
+          "measurement_unit": {
+            "unit_id": 3453035,
+            "name": "Unidade",
+            "short_name": "Uni."
+          },
+          "suppliers": [],
+          "taxes": [
+            {
+              "product_tax_id": 1095650098,
+              "product_id": 218738998,
+              "tax_id": 3708265,
+              "value": 4.6748,
+              "order": 1,
+              "cumulative": 0,
+              "tax": {
+                "tax_id": 3708265,
+                "type": 1,
+                "saft_type": 1,
+                "vat_type": "NOR",
+                "stamp_tax": "",
+                "name": "IVA Normal",
+                "value": 23,
+                "fiscal_zone": "PT",
+                "active_by_default": 1,
+                "exemption_reason": ""
+              }
+            }
+          ],
+          "properties": [],
+          "price_classes": [],
+          "warehouses": [
+            {
+              "product_id": 218738998,
+              "warehouse_id": 475175,
+              "stock": 0,
+              "minimum_stock": 0
+            }
+          ],
+          "child_products": []
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Validar Input1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar Input1": {
+      "main": [
+        [
+          {
+            "node": "Firestore - Get Marcação1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firestore - Get Marcação1": {
+      "main": [
+        [
+          {
+            "node": "Validar Estado1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar Estado1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request3": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DI": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "DI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or update a document": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Create or update a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a5adcec5-a0ab-4980-938e-055d933882fd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b8d58b4652e6b16f3e8ee3f5e205fccfe26b136abf125f79d20c4597a5d90f60"
+  },
+  "id": "mlqgjSUzkJugtad7",
+  "tags": []
+}

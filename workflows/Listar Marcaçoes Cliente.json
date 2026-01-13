@@ -1,0 +1,583 @@
+{
+  "name": "Listar Marcaçoes Cliente",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "OBTER-MARCACOES-CLIENTE",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -3008,
+        144
+      ],
+      "id": "208c13bc-66c3-4d46-a390-796d2023538e",
+      "name": "Webhook",
+      "webhookId": "6266a9a0-fb0a-45de-b880-8a723128647a"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "getAll",
+        "projectId": "=barbearia-clap-480923",
+        "collection": "marcacoes"
+      },
+      "type": "n8n-nodes-base.googleFirebaseCloudFirestore",
+      "typeVersion": 1.1,
+      "position": [
+        -2000,
+        32
+      ],
+      "id": "d8a87482-53a8-4d15-a441-8ee99e63bfbb",
+      "name": "Get many documents",
+      "credentials": {
+        "googleApi": {
+          "id": "tHwVCtL9b3qArTey",
+          "name": "Google Service Account account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ ($json.body.email || \"\").trim().toLowerCase() }}",
+                    "rightValue": "=clap.iaie@gmail.com",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "e8eecd0a-dbfb-4e03-a0a7-8a984a6f55e3"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "dbc99c96-ee1e-4ed1-b750-b7a0a080ba3c",
+                    "leftValue": "={{ $json.body.email }}",
+                    "rightValue": "clap.iaie@gmail.com",
+                    "operator": {
+                      "type": "string",
+                      "operation": "notEquals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.3,
+      "position": [
+        -2352,
+        144
+      ],
+      "id": "f6819b3b-913b-4e85-a87d-92d9f6b197e0",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "25549495-1364-4a36-9b42-1dd3e6890370",
+              "leftValue": "={{ ($json.cliente_id || \"\").trim() }}\n",
+              "rightValue": "={{ ($item(0).$node[\"Edit Fields\"].json.cliente_id || \"\").trim() }}\n",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        -1120,
+        240
+      ],
+      "id": "b3108cf0-7768-4b71-8cd6-5a57428a6e87",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "data_hora_inicio"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        -912,
+        144
+      ],
+      "id": "1cff922b-02e6-4a2d-a1b0-9cf98026c193",
+      "name": "Sort"
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -176,
+        240
+      ],
+      "id": "83363b1f-313f-48da-ac4e-d0a18ababb0e",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "94c3afa9-077e-4637-bf0e-c5be2b1bddf9",
+              "leftValue": "={{ ($json.email_norm || '').trim() }}\n",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        -2576,
+        144
+      ],
+      "id": "5bfbbd2b-badf-4efa-bed3-bed62ce1adf9",
+      "name": "Filter1"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "getAll",
+        "projectId": "=barbearia-clap-480923",
+        "collection": "barbeiros"
+      },
+      "type": "n8n-nodes-base.googleFirebaseCloudFirestore",
+      "typeVersion": 1.1,
+      "position": [
+        -752,
+        320
+      ],
+      "id": "5170539b-d833-4480-8505-a3d8d2215366",
+      "name": "Get many documents2",
+      "executeOnce": true,
+      "credentials": {
+        "googleApi": {
+          "id": "tHwVCtL9b3qArTey",
+          "name": "Google Service Account account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const barbeirosItem = items.find(i => i.json && (i.json.b1 || i.json.b2 || i.json.b3));\nconst mapa = barbeirosItem?.json || {};\n\nconst marcacoes = items.filter(i => i.json && i.json.barbeiro_id);\n\nreturn marcacoes.map(i => {\n  const rawId = String(i.json.barbeiro_id || \"\").trim();\n  const key = rawId.startsWith(\"b\") ? rawId : \"b\" + rawId;\n\n  return {\n    json: {\n      ...i.json,\n      barbeiro_nome: mapa[key] || \"Desconhecido\",\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -336,
+        224
+      ],
+      "id": "8a371400-fa08-4569-898f-ecdebe5ae97e",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "const reqDate = String($items(\"Webhook\")[0].json.body.date || \"\").trim(); // \"2025-11-19\"\n\nreturn items\n  .filter((item) => {\n    const estado = String(item.json.estado || \"\").trim().toLowerCase();\n    const inicio = String(item.json.data_hora_inicio || \"\").trim(); // \"2025-11-19T00:00:00Z\"\n\n    return estado === \"marcada\" && inicio.startsWith(reqDate);\n  })\n  .map((item) => ({ json: item.json }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1680,
+        48
+      ],
+      "id": "5c5db6b3-c8fb-47eb-aff3-f3977e8059f8",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -496,
+        128
+      ],
+      "id": "e58822b4-187a-452e-88e6-f4642edac73f",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "query",
+        "projectId": "=barbearia-clap-480923",
+        "query": "{   \"structuredQuery\": {     \"from\": [{ \"collectionId\": \"users\" }],     \"limit\": 50   } }"
+      },
+      "type": "n8n-nodes-base.googleFirebaseCloudFirestore",
+      "typeVersion": 1.1,
+      "position": [
+        -2048,
+        256
+      ],
+      "id": "b4d970ce-cf69-493d-a43b-bcf4af60b762",
+      "name": "Query a document",
+      "credentials": {
+        "googleApi": {
+          "id": "tHwVCtL9b3qArTey",
+          "name": "Google Service Account account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "09d5b25b-9ead-4605-b3ea-3f9b7076b6fe",
+              "name": "cliente_id",
+              "value": "={{ $json.sapBusinessPartnerID }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1632,
+        256
+      ],
+      "id": "a602fbf3-932c-466f-bbe4-38e9c060a732",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d652b823-517b-4076-9ac3-c16b2c6757c0",
+              "name": "email_norm",
+              "value": "={{ ($node[\"Webhook\"].json.body.email || \"\").trim().toLowerCase() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -2800,
+        144
+      ],
+      "id": "c6397050-ca82-460d-b21a-832fe680c972",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "62b8236b-7607-48a3-a78f-d123e908f2ec",
+              "leftValue": "={{ ($json.email || \"\").trim().toLowerCase() }}",
+              "rightValue": "={{ ($item(0).$node[\"Edit Fields1\"].json.email_norm || \"\").trim().toLowerCase() }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        -1840,
+        256
+      ],
+      "id": "2191c032-0e49-47db-a727-81d092110e8f",
+      "name": "Filter2"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "getAll",
+        "projectId": "=barbearia-clap-480923",
+        "collection": "marcacoes"
+      },
+      "type": "n8n-nodes-base.googleFirebaseCloudFirestore",
+      "typeVersion": 1.1,
+      "position": [
+        -1424,
+        256
+      ],
+      "id": "320b6d4a-cb88-432c-be65-7d122e85d423",
+      "name": "Get many documents1",
+      "credentials": {
+        "googleApi": {
+          "id": "tHwVCtL9b3qArTey",
+          "name": "Google Service Account account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many documents": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Get many documents",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Query a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Sort",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get many documents2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter1": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many documents2": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Sort",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query a document": {
+      "main": [
+        [
+          {
+            "node": "Filter2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Get many documents1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Filter1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter2": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many documents1": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "bd134189-146a-4727-b0b4-60dd43adae4b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b8d58b4652e6b16f3e8ee3f5e205fccfe26b136abf125f79d20c4597a5d90f60"
+  },
+  "id": "lSSSKcybjCFK9KVm",
+  "tags": []
+}

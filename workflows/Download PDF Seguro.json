@@ -1,0 +1,160 @@
+{
+  "name": "Download PDF Seguro",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "obter-pdf-fatura",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        288,
+        -32
+      ],
+      "id": "11094d38-56c1-4c07-bc1a-befcc852f275",
+      "name": "Webhook1",
+      "webhookId": "bbff1c1f-a414-4b16-8cd5-28dce1427607"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.moloni.pt/v1/documents/getPDFLink/",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "access_token",
+              "value": "={{ $items(\"Token1\")[0].json.access_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "=company_id",
+              "value": "=368561"
+            },
+            {
+              "name": "=document_id",
+              "value": "={{ $node[\"Webhook1\"].json.query.document_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        832,
+        -32
+      ],
+      "id": "71bb6909-25e0-4ef0-8adb-fa1cffb46c06",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.moloni.pt/v1/grant/",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "grant_type",
+              "value": "password"
+            },
+            {
+              "name": "client_id",
+              "value": "256741140_UM"
+            },
+            {
+              "name": "client_secret",
+              "value": "4131d3dc610cac33d9ed2013f94b1221376afd8f"
+            },
+            {
+              "name": "username",
+              "value": "a108733@uminho.pt"
+            },
+            {
+              "name": "password",
+              "value": "DoxDD09IPFYcCNI"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        560,
+        -32
+      ],
+      "id": "e6cea3ab-eeff-4b26-9ce4-d7107ec039ee",
+      "name": "Token1"
+    },
+    {
+      "parameters": {
+        "respondWith": "redirect",
+        "redirectURL": "={{ $json.url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1040,
+        -32
+      ],
+      "id": "66a9bb87-9bbc-40b5-ab01-a7e26969e84f",
+      "name": "Respond to Webhook1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Token1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "06b508cb-3859-4d16-8a1a-d4f0485cfe43",
+  "meta": {
+    "instanceId": "b8d58b4652e6b16f3e8ee3f5e205fccfe26b136abf125f79d20c4597a5d90f60"
+  },
+  "id": "eLtTuf9qTdxFnyJH",
+  "tags": []
+}

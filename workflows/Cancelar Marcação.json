@@ -1,0 +1,210 @@
+{
+  "name": "Cancelar Marcação",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cancelar-marcacao",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1696,
+        128
+      ],
+      "id": "0b87eb3e-749a-4950-b528-b79555c7ac07",
+      "name": "Webhook",
+      "webhookId": "2cf6995a-5fa8-4051-8c23-f0e0dae99d2e"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "852a7739-c8a1-451b-bf0c-e3cb77227111",
+              "leftValue": "=={{$json.body.id}}",
+              "rightValue": 0,
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1392,
+        128
+      ],
+      "id": "8143d460-030f-4786-ae42-ba0e3bd2f9df",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"ok\": false,\n  \"erro\": \"marcacao_id em falta\"\n}\n\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -1184,
+        240
+      ],
+      "id": "eb551469-0558-40a1-8c53-3b385d5bf928",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"ok\": true,\n  \"message\": \"Marcação eliminada com sucesso\",\n  \"id\": \"={{ $node['Edit Fields'].json.documentId }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -768,
+        32
+      ],
+      "id": "98c168f4-1228-4e1c-9147-8c6225fcf0ff",
+      "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d8917dc4-4084-41ce-bf73-ea7f5bb3b165",
+              "name": "=documentId",
+              "value": "={{ $node[\"Webhook\"].json.body.marcacao_id }}",
+              "type": "string"
+            },
+            {
+              "id": "10afb536-3679-4318-a8b5-88651c562804",
+              "name": "=marcacao_id",
+              "value": "=={{ $json.body.marcacao_id }}",
+              "type": "string"
+            },
+            {
+              "id": "01ff0bc7-4ff4-45a0-9521-1cd72eac7643",
+              "name": "estado",
+              "value": "cancelada",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1184,
+        32
+      ],
+      "id": "0b64a228-221c-422f-9df5-d6fd38889053",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "delete",
+        "projectId": "=barbearia-clap-480923",
+        "collection": "marcacoes",
+        "documentId": "={{ $node[\"Webhook\"].json.body.marcacao_id }}"
+      },
+      "type": "n8n-nodes-base.googleFirebaseCloudFirestore",
+      "typeVersion": 1.1,
+      "position": [
+        -976,
+        32
+      ],
+      "id": "2aca511c-f9a0-4413-b35c-2802f5ed8264",
+      "name": "Delete a document",
+      "credentials": {
+        "googleApi": {
+          "id": "tHwVCtL9b3qArTey",
+          "name": "Google Service Account account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Delete a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete a document": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a591c02d-122a-4a49-8da7-e0d73f9cd47b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b8d58b4652e6b16f3e8ee3f5e205fccfe26b136abf125f79d20c4597a5d90f60"
+  },
+  "id": "6FvzdeV499F2e3OR",
+  "tags": []
+}

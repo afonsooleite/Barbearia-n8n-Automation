@@ -1,0 +1,206 @@
+{
+  "name": "Inserir Utilizadores",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "registo-utilizador",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "142595bb-3e54-4636-afba-289e8a9db8cf",
+      "name": "Webhook",
+      "webhookId": "e377d659-2d46-40f9-b997-a1cb2e6a5e70"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"bupa\": \"{{ $node['POST Utilizador'].json.d.SearchTerm1 }}\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        832,
+        0
+      ],
+      "id": "91e0896f-6212-45c4-a929-3207cf6f31ef",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "url": "https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MD_BUSINESSPARTNER_SRV/C_BusinessPartner?$top=1",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-csrf-token",
+              "value": "fetch"
+            },
+            {
+              "name": "sap-client",
+              "value": "305"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        208,
+        0
+      ],
+      "id": "50e72426-a9a8-43ec-ac21-c5e5bb873653",
+      "name": "GET Token",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "2Jqrm77SeB86Aqmc",
+          "name": "Unnamed credential 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MD_BUSINESSPARTNER_SRV/C_BusinessPartner",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-csrf-token",
+              "value": "={{ $node[\"GET Token\"].json.headers[\"x-csrf-token\"] }}"
+            },
+            {
+              "name": "Cookie",
+              "value": "={{ $node[\"GET Token\"].json.headers[\"set-cookie\"].map(c => c.split(';')[0]).join('; ') }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"BusinessPartner\": \"\",\n  \"BusinessPartnerCategory\": \"2\",\n  \"BusinessPartnerGrouping\": \"0002\",\n  \"FirstName\": \"{{ $('Webhook').item.json.body.FirstName }}\",\n  \"LastName\": \"{{ $('Webhook').item.json.body.LastName }}\",\n  \"SearchTerm1\": \"IAIE_721_{{ $('Webhook').item.json.body.Email.toLowerCase() === 'clap.iaie@gmail.com' ? 'G' : 'C' }}{{ parseInt($('ID User').item.json.data) + 1 }}\",\n  \"SearchTerm2\": \"{{ $('Webhook').item.json.body.Email.split('@')[0] }}\",\n  \"to_BusinessPartnerRole\": [\n    { \"BusinessPartnerRole\": \"FLCU00\" }\n  ],\n  \"to_BusinessPartnerAddress\": [\n    { \"Country\": \"PT\" }\n  ],\n  \"to_BPAddressIndependentEmail\": [\n    {\n      \"EmailAddress\": \"{{ $('Webhook').item.json.body.Email }}\",\n      \"IsDefaultEmailAddress\": true\n    }\n  ],\n  \"to_BPAddressIndependentPhone\": [\n    {\n      \"PhoneNumber\": \"{{ $('Webhook').item.json.body.Contact }}\",\n      \"PhoneNumberType\": \"1\",\n      \"IsDefaultPhoneNumber\": true\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        624,
+        0
+      ],
+      "id": "875e5eb7-4c6f-4518-b690-fefc28a9ce04",
+      "name": "POST Utilizador",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "2Jqrm77SeB86Aqmc",
+          "name": "Unnamed credential 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MD_BUSINESSPARTNER_SRV/C_BusinessPartner/$count?$filter=startswith(SearchTerm1,'IAIE_721_')&sap-client=305",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        416,
+        0
+      ],
+      "id": "f1694e42-7a26-4c12-8685-a50cd83232ab",
+      "name": "ID User",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "2Jqrm77SeB86Aqmc",
+          "name": "Unnamed credential 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "GET Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Token": {
+      "main": [
+        [
+          {
+            "node": "ID User",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST Utilizador": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ID User": {
+      "main": [
+        [
+          {
+            "node": "POST Utilizador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "b45400be-a7b3-465e-b21d-01b1a4588c99",
+  "meta": {
+    "instanceId": "b8d58b4652e6b16f3e8ee3f5e205fccfe26b136abf125f79d20c4597a5d90f60"
+  },
+  "id": "7M4R1ZXjbiWgJDka",
+  "tags": []
+}

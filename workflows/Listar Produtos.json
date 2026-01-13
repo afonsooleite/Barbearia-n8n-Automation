@@ -1,0 +1,258 @@
+{
+  "name": "Listar Produtos",
+  "nodes": [
+    {
+      "parameters": {
+        "url": "https://api.moloni.pt/v1/grant/",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "grant_type",
+              "value": "password"
+            },
+            {
+              "name": "client_id",
+              "value": "256741140_UM"
+            },
+            {
+              "name": "client_secret",
+              "value": "4131d3dc610cac33d9ed2013f94b1221376afd8f"
+            },
+            {
+              "name": "username",
+              "value": "a108733@uminho.pt"
+            },
+            {
+              "name": "password",
+              "value": "DoxDD09IPFYcCNI"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        544,
+        48
+      ],
+      "id": "1f9434f5-38b9-4e87-aa03-649a96d70265",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "path": "ListarProdutos",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        336,
+        48
+      ],
+      "id": "9dbaf5a7-c244-40ce-88ff-e984a87553ce",
+      "name": "Webhook1",
+      "webhookId": "e329b476-a4f6-4dff-bed1-e95ecd454308"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/products/getAll/?access_token={{ $json.access_token }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "company_id",
+              "value": "368561"
+            },
+            {
+              "name": "category_id",
+              "value": "10033153"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        752,
+        48
+      ],
+      "id": "0df77ef5-9a9d-4ead-99ac-02f84aece37f",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1584,
+        32
+      ],
+      "id": "93ad5a9c-8110-4237-8dac-d862371932fe",
+      "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const p = $json;\n\nreturn {\n  docId: String(p.product_id),\n\n  product_id: p.product_id,\n  name: p.name,\n  price: p.price,\n  stock: p.stock,\n  reference: p.reference,\n  company_id: p.company_id,\n  category_id: p.category_id,\n  has_stock: p.has_stock,\n\n  warehouse_id: p.warehouses?.[0]?.warehouse_id ?? 0,\n  warehouse_stock: p.warehouses?.[0]?.stock ?? p.stock ?? null,\n\n  updated_at: new Date().toISOString()\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        48
+      ],
+      "id": "f0fe37ae-aed6-4eac-a835-2db9290069d1",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1120,
+        48
+      ],
+      "id": "47d989d0-af35-4135-ab11-5c12163d2e90",
+      "name": "Loop Over Items1"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://firestore.googleapis.com/v1/projects/barbearia-clap-480923/databases/(default)/documents/produtos_cache/{{$json.docId}}?updateMask.fieldPaths=docId&updateMask.fieldPaths=product_id&updateMask.fieldPaths=name&updateMask.fieldPaths=price&updateMask.fieldPaths=stock&updateMask.fieldPaths=reference&updateMask.fieldPaths=company_id&updateMask.fieldPaths=category_id&updateMask.fieldPaths=has_stock&updateMask.fieldPaths=warehouse_id&updateMask.fieldPaths=warehouse_stock&updateMask.fieldPaths=updated_at\n",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"fields\": {\n    \"docId\": { \"stringValue\": \"{{$json.docId}}\" },\n    \"product_id\": { \"integerValue\": \"{{$json.product_id}}\" },\n    \"name\": { \"stringValue\": \"{{$json.name}}\" },\n    \"price\": { \"doubleValue\": {{$json.price}} },\n    \"stock\": { \"integerValue\": \"{{$json.stock}}\" },\n    \"reference\": { \"stringValue\": \"{{$json.reference}}\" },\n    \"company_id\": { \"integerValue\": \"{{$json.company_id}}\" },\n    \"category_id\": { \"integerValue\": \"{{$json.category_id}}\" },\n    \"has_stock\": { \"integerValue\": \"{{$json.has_stock}}\" },\n    \"warehouse_id\": { \"integerValue\": \"{{$json.warehouse_id}}\" },\n    \"warehouse_stock\": { \"integerValue\": \"{{$json.warehouse_stock}}\" },\n    \"updated_at\": { \"stringValue\": \"{{$json.updated_at}}\" }\n  }\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1264,
+        208
+      ],
+      "id": "fd737ad0-b495-4760-ab97-35524dd8b1db",
+      "name": "HTTP Request",
+      "credentials": {
+        "googleApi": {
+          "id": "tHwVCtL9b3qArTey",
+          "name": "Google Service Account account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "458e1a9e-38e0-46d9-bbeb-c74b59f88455",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b8d58b4652e6b16f3e8ee3f5e205fccfe26b136abf125f79d20c4597a5d90f60"
+  },
+  "id": "kFX6yG3otaAcCbaH",
+  "tags": []
+}

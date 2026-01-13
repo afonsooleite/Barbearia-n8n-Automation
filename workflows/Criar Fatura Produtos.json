@@ -1,0 +1,263 @@
+{
+  "name": "Criar Fatura Produtos",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "CriarDocumentoInterno",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -384,
+        0
+      ],
+      "id": "9d6881b9-ebe9-4846-8a65-7b187c4a3d9c",
+      "name": "Webhook",
+      "webhookId": "05983e81-5425-409b-9035-446d24d5400d"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.moloni.pt/v1/grant/",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "grant_type",
+              "value": "password"
+            },
+            {
+              "name": "client_id",
+              "value": "256741140_UM"
+            },
+            {
+              "name": "client_secret",
+              "value": "4131d3dc610cac33d9ed2013f94b1221376afd8f"
+            },
+            {
+              "name": "username",
+              "value": "a108733@uminho.pt"
+            },
+            {
+              "name": "password",
+              "value": "DoxDD09IPFYcCNI"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -128,
+        0
+      ],
+      "id": "60f787e0-2ff5-412f-90cc-bc81ba4279ce",
+      "name": "Token"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.moloni.pt/v1/internalDocuments/insert/",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "access_token",
+              "value": "={{ $items(\"Token\")[0].json.access_token }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/x-www-form-urlencoded"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "specifyBody": "string",
+        "body": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        304,
+        0
+      ],
+      "id": "a09ea951-958e-4da1-bf4e-85936b630a6d",
+      "name": "DI"
+    },
+    {
+      "parameters": {
+        "jsCode": "const webhookData = $items(\"Webhook\")[0].json;\n// Tenta extrair os itens do body ou da raiz\nconst items = (webhookData.body && webhookData.body.items) ? webhookData.body.items : (webhookData.items || [webhookData]);\n\nlet moloniBody = {\n    \"company_id\": 368561,\n    \"document_set_id\": 873480,\n    \"customer_id\": 136981760, \n    \"date\": new Date().toISOString().split('T')[0],\n    \"expiration_date\": new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],\n    \"notes\": \"Compra via App - Baixa de Stock Direta\",\n    \"status\": 1 // Fecha o documento para abater stock\n};\n\nitems.forEach((item, index) => {\n    // Procura o ID numérico em várias chaves possíveis do Firebase\n    const rawId = item.product_id || item.id || item.docId || item.productId;\n    \n    moloniBody[`products[${index}][product_id]`] = rawId ? Number(rawId) : null; \n    moloniBody[`products[${index}][name]`] = item.name || \"Produto\";\n    moloniBody[`products[${index}][qty]`] = Number(item.qty) || 1;\n    moloniBody[`products[${index}][price]`] = Number(item.price) || 0;\n    moloniBody[`products[${index}][tax_id]`] = 3708265; \n    moloniBody[`products[${index}][warehouse_id]`] = 475175; // Armazém correto\n    moloniBody[`products[${index}][taxes][0][tax_id]`] = 3708265;\n});\n\nreturn { json: moloniBody };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        0
+      ],
+      "id": "12e62061-dc21-44af-86ab-37f0ccee5ae0",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"success\",\n  \"document_id\": {{ $json.document_id }},\n  \"pdf_url\": \"https://www.moloni.pt/downloads/index.php?action=getDownload&id={{ $json.document_id }}&type=1\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        960,
+        0
+      ],
+      "id": "a4fe21d1-8d0a-4a3d-8dd0-47583e5c7a3e",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "create",
+        "projectId": "=barbearia-clap-480923",
+        "collection": "mapeamento_faturas",
+        "columns": "=document_id,cliente_id"
+      },
+      "type": "n8n-nodes-base.googleFirebaseCloudFirestore",
+      "typeVersion": 1.1,
+      "position": [
+        704,
+        0
+      ],
+      "id": "f850c23e-55cb-48b1-a78c-232865595b61",
+      "name": "Create a document",
+      "credentials": {
+        "googleApi": {
+          "id": "tHwVCtL9b3qArTey",
+          "name": "Google Service Account account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4ec013dc-e073-49cd-9588-915cba50727f",
+              "name": "document_id",
+              "value": "={{ $node[\"DI\"].json.document_id }}",
+              "type": "string"
+            },
+            {
+              "id": "aab0d88c-4809-45ce-a89a-d5c391032aa1",
+              "name": "cliente_id",
+              "value": "={{ $node[\"Webhook\"].json.body.customer_app_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        512,
+        0
+      ],
+      "id": "30bd3398-dcf8-4765-b41a-ad7fe7c4c59d",
+      "name": "Edit Fields"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DI": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "DI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a document": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Create a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "67b091a8-519b-4c3d-a843-299075b167db",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b8d58b4652e6b16f3e8ee3f5e205fccfe26b136abf125f79d20c4597a5d90f60"
+  },
+  "id": "7MbSpBaJctZ2ThPd",
+  "tags": []
+}

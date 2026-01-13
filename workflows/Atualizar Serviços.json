@@ -1,0 +1,255 @@
+{
+  "name": "Atualizar Serviços",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "AtualizarServicos",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -112,
+        0
+      ],
+      "id": "718bd3e6-76a4-49fc-b652-fcefe18394b9",
+      "name": "Webhook",
+      "webhookId": "2ca31cd4-4863-46a8-b760-35c316bd24ca"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.moloni.pt/v1/products/update/?access_token={{ $json.access_token }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "company_id",
+              "value": "368561"
+            },
+            {
+              "name": "category_id",
+              "value": "10033155"
+            },
+            {
+              "name": "unit_id",
+              "value": "3453035"
+            },
+            {
+              "name": "type",
+              "value": "2"
+            },
+            {
+              "name": "has_stock",
+              "value": "0"
+            },
+            {
+              "name": "stock",
+              "value": "0"
+            },
+            {
+              "name": "taxes[0][tax_id]",
+              "value": "3708265"
+            },
+            {
+              "name": "taxes[0][value]",
+              "value": "23"
+            },
+            {
+              "name": "name",
+              "value": "={{ $('Edit Fields').item.json.body.name }}"
+            },
+            {
+              "name": "reference",
+              "value": "={{ $('Edit Fields').item.json.body.reference }}"
+            },
+            {
+              "name": "price",
+              "value": "={{ $('Edit Fields').item.json.body.price }}"
+            },
+            {
+              "name": "taxes[0][order]",
+              "value": "1"
+            },
+            {
+              "name": "taxes[0][cumulative]",
+              "value": "0"
+            },
+            {
+              "name": "product_id",
+              "value": "={{ $('Edit Fields').item.json.body.product_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        464,
+        0
+      ],
+      "id": "bc93a1b7-05bb-452e-9376-01df06ad154c",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dc193187-ae16-41ff-baaf-2001f865e0e4",
+              "name": "body.name",
+              "value": "={{ $json.body.name }}",
+              "type": "string"
+            },
+            {
+              "id": "e053301a-2c52-43c6-af27-03c42029fd10",
+              "name": "body.reference",
+              "value": "={{ $json.body.reference }}",
+              "type": "string"
+            },
+            {
+              "id": "6c66e8b0-9cd5-4a9d-8e2f-3fde36e4eaa9",
+              "name": "body.price",
+              "value": "={{ $json.body.price }}",
+              "type": "number"
+            },
+            {
+              "id": "3b0fb2f9-2e60-4a14-9f48-e5786710e4a1",
+              "name": "body.product_id",
+              "value": "={{ $json.body.product_id }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        96,
+        0
+      ],
+      "id": "94fd9858-9e2c-425d-b14f-3a1589a91eb7",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "url": "https://api.moloni.pt/v1/grant/",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "grant_type",
+              "value": "password"
+            },
+            {
+              "name": "client_id",
+              "value": "256741140_UM"
+            },
+            {
+              "name": "client_secret",
+              "value": "4131d3dc610cac33d9ed2013f94b1221376afd8f"
+            },
+            {
+              "name": "username",
+              "value": "a108733@uminho.pt"
+            },
+            {
+              "name": "password",
+              "value": "DoxDD09IPFYcCNI"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        288,
+        0
+      ],
+      "id": "cb927f5c-2517-44fa-a5b7-0cb82ab041e1",
+      "name": "GetToken"
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        672,
+        0
+      ],
+      "id": "fc7206b4-72f8-4ddf-807c-970f464ac789",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "GetToken",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GetToken": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "d7e4e2d3-ef49-47ef-9f35-b43fac99f7bc",
+  "meta": {
+    "instanceId": "b8d58b4652e6b16f3e8ee3f5e205fccfe26b136abf125f79d20c4597a5d90f60"
+  },
+  "id": "xU0F1nFkZFL20yuU",
+  "tags": []
+}

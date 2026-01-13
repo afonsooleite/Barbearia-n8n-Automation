@@ -1,0 +1,126 @@
+{
+  "name": "Listar Utilizadores",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "barbeiros",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -400,
+        -112
+      ],
+      "id": "b3dea577-c438-45f3-a022-917902a1210e",
+      "name": "Webhook",
+      "webhookId": "ad6732be-55c1-438d-a19b-8514a826a6a5"
+    },
+    {
+      "parameters": {
+        "url": "https://s20.gb.ucc.cit.tum.de/sap/opu/odata/sap/MD_BUSINESSPARTNER_SRV/C_BusinessPartner?$filter=CreatedByUser eq 'LEARN-721' and IsActiveEntity eq false&$select=BusinessPartner,DraftUUID,FirstName,LastName,SearchTerm1,SearchTerm2&$expand=DraftAdministrativeData&$format=json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "AIzaSyC9YQFnbAhkNayIimlNV9DkHoepBM5Sj"
+            },
+            {
+              "name": "$filter",
+              "value": "CreatedByUser eq 'LEARN-721' and IsActiveEntity eq false"
+            },
+            {
+              "name": "$select",
+              "value": "BusinessPartner,DraftUUID,FirstName,LastName,SearchTerm1,SearchTerm2"
+            },
+            {
+              "name": "$expand",
+              "value": "DraftAdministrativeData"
+            },
+            {
+              "name": "$format",
+              "value": "json"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "sap-client",
+              "value": "305"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -192,
+        -112
+      ],
+      "id": "94b85730-0901-4818-b6a7-bdcabedf7351",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "YWEAgiLMvIiiSIRl",
+          "name": "Login"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "allIncomingItems",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        16,
+        -112
+      ],
+      "id": "c01ab97d-7275-4067-8711-f6cfafe6e1ac",
+      "name": "Respond to Webhook"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "e7b5fec2-f071-4fda-883e-9512e9397a29",
+  "meta": {
+    "instanceId": "b8d58b4652e6b16f3e8ee3f5e205fccfe26b136abf125f79d20c4597a5d90f60"
+  },
+  "id": "xt8RGEmXoxGj78UM",
+  "tags": []
+}
